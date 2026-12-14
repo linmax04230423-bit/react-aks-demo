@@ -1,0 +1,48 @@
+# Same role as cxp-checkout/devops/azure-deploy.yml: one deploy stage, reused for every environment.
+parameters:
+  - name: stageName
+    type: string
+  - name: dependsOn
+    type: object
+  - name: variablesGroup
+    type: object
+
+stages:
+  - stage: ${{ parameters.stageName }}
+    displayName: Deploy to ${{ parameters.stageName }}
+    dependsOn: ${{ parameters.dependsOn }}
+    condition: succeeded()
+    pool:
+      vmImage: ubuntu-latest
+
+    variables:
+      - ${{ each group in parameters.variablesGroup }}:
+          - group: ${{ group }}
+
+    jobs:
+      - deployment: Deploy
+        displayName: deploy to ${{ parameters.stageName }}
+        # Created in Pipelines -> Environments on first run. Add an approval there to gate PROD.
+        environment:
+          name: ${{ parameters.stageName }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  clean: 'true'
+
+                - template: templates/replace-placeholders.yml
+                  parameters:
+                    service_name: $(serviceName)
+                    COMMON_CRBaseUrl: $(COMMON_CRBaseUrl)
+                    PIPELINE_BuildID: $(Build.BuildId)
+                    replicas_number: $(REPLICAS_NUMBER)
+                    APP_ENV: $(APP_ENV)
+                    DEMO_API_BASE_PATH: $(DEMO_API_BASE_PATH)
+                    DEMO_GREETING: $(DEMO_GREETING)
+                    DEMO_SECRET: $(DEMO_SECRET)
+
+                - template: templates/deploy.yml
+                  parameters:
+                    azureServiceConnection: ${{ variables.azureServiceConnection }}

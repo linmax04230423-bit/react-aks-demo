@@ -1,0 +1,52 @@
+# Same shape as cxp-checkout/devops/azure-pipelines.yml:
+#   Build (image -> registry), then one azure-deploy.yml stage per environment,
+#   each loading its own variable groups.
+# Differences: no cxp-yaml-templates repo (the steps live in devops/templates/),
+# Microsoft-hosted agents, and two groups per stage instead of three.
+
+trigger: none
+
+variables:
+  serviceName: react-aks-demo
+  # Name of the Azure Resource Manager service connection you create in Project settings.
+  azureServiceConnection: demo-azure-connection
+
+stages:
+  - stage: Build
+    displayName: Build and push image
+    pool:
+      vmImage: ubuntu-latest
+    variables:
+      - group: COMMON_DEV
+    jobs:
+      - job: Build
+        displayName: Build and push to ACR
+        steps:
+          - task: AzureCLI@2
+            displayName: Docker build and push
+            inputs:
+              azureSubscription: ${{ variables.azureServiceConnection }}
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -e
+                IMAGE="$(COMMON_CRBaseUrl)/$(serviceName):v$(Build.BuildId)"
+                az acr login --name "$(COMMON_CRName)"
+                docker build -t "$IMAGE" .
+                docker push "$IMAGE"
+                echo "Pushed $IMAGE"
+
+  # ========================================
+  # DEV -> PROD
+  # ========================================
+  - template: azure-deploy.yml
+    parameters:
+      stageName: DEV
+      dependsOn: Build
+      variablesGroup: [COMMON_DEV, DEMO_DEV]
+
+  - template: azure-deploy.yml
+    parameters:
+      stageName: PROD
+      dependsOn: DEV
+      variablesGroup: [COMMON_PROD, DEMO_PROD]

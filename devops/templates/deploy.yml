@@ -1,0 +1,31 @@
+# Stands in for checkout's get-container-image / setup-kubelogin / create-namespace / deploy
+# templates from cxp-yaml-templates, which a personal Azure DevOps org can't use.
+parameters:
+  - name: azureServiceConnection
+    type: string
+
+steps:
+  - task: AzureCLI@2
+    displayName: Deploy to AKS
+    inputs:
+      azureSubscription: ${{ parameters.azureServiceConnection }}
+      scriptType: bash
+      scriptLocation: inlineScript
+      workingDirectory: $(Build.SourcesDirectory)/devops/k8s
+      inlineScript: |
+        set -e
+        NS="$(DEMO_aksnamespace)"
+
+        az aks get-credentials --resource-group "$(COMMON_AKSresourceGroup)" --name "$(COMMON_AKSName)" --overwrite-existing
+
+        kubectl create namespace "$NS" --dry-run=client -o yaml | kubectl apply -f -
+        kubectl apply -n "$NS" -f secrets.yml -f deployment.yml -f service.yml
+        kubectl rollout status "deployment/$(serviceName)" -n "$NS" --timeout=180s
+
+        echo "Waiting for the public IP..."
+        for i in $(seq 1 30); do
+          IP=$(kubectl get svc "$(serviceName)" -n "$NS" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+          if [ -n "$IP" ]; then echo "App URL: http://$IP"; break; fi
+          sleep 10
+        done
+        kubectl get all -n "$NS"

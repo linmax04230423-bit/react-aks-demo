@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: <<service_name>>
+spec:
+  replicas: <<replicas_number>>
+  selector:
+    matchLabels:
+      app: <<service_name>>
+  template:
+    metadata:
+      labels:
+        app: <<service_name>>
+    spec:
+      nodeSelector:
+        'kubernetes.io/os': linux
+      containers:
+        - name: <<service_name>>
+          image: <<COMMON_CRBaseUrl>>/<<service_name>>:v<<PIPELINE_BuildID>>
+          imagePullPolicy: Always
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+          env:
+            - name: APP_ENV
+              value: '<<APP_ENV>>'
+            - name: API_BASE_PATH
+              value: '<<DEMO_API_BASE_PATH>>'
+            - name: GREETING
+              value: '<<DEMO_GREETING>>'
+            - name: BUILD_ID
+              value: '<<PIPELINE_BuildID>>'
+            - name: DEMO_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: <<service_name>>-secrets
+                  key: DEMO_SECRET

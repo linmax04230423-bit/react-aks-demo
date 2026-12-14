@@ -1,0 +1,31 @@
+body {
+  margin: 0;
+  font: 16px/1.6 system-ui, sans-serif;
+  background: #ffffff;
+  color: #14201d;
+}
+main {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 40px 16px;
+}
+h1 {
+  font-size: 40px;
+  line-height: 1.1;
+  margin: 0 0 12px;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+th,
+td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid #d8e2de;
+}
+code {
+  background: #f1f6f4;
+  padding: 1px 5px;
+  border-radius: 4px;
+}

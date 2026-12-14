@@ -1,0 +1,13 @@
+# Checkout uses a ClusterIP service behind an ingress with a TLS certificate from Key Vault.
+# For the demo, a LoadBalancer service gives a public IP with no ingress controller to install.
+apiVersion: v1
+kind: Service
+metadata:
+  name: <<service_name>>
+spec:
+  type: LoadBalancer
+  selector:
+    app: <<service_name>>
+  ports:
+    - port: 80
+      targetPort: 80

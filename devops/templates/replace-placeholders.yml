@@ -1,0 +1,63 @@
+# Same mechanism as cxp-checkout/devops/templates/replace-placeholders.yml:
+# a literal find-and-replace of <<NAME>> tokens in devops/k8s/*.yml.
+parameters:
+  - name: service_name
+    type: string
+  - name: COMMON_CRBaseUrl
+    type: string
+  - name: PIPELINE_BuildID
+    type: string
+  - name: replicas_number
+    type: string
+  - name: APP_ENV
+    type: string
+  - name: DEMO_API_BASE_PATH
+    type: string
+  - name: DEMO_GREETING
+    type: string
+  - name: DEMO_SECRET
+    type: string
+
+steps:
+  # On a Linux agent, a powershell step runs PowerShell 7 (pwsh).
+  - powershell: |
+      $baseDirectory = "$(Build.SourcesDirectory)/devops/k8s"
+      Set-Location $baseDirectory
+
+      function Replace-FileContent {
+          param (
+              [string]$filePath,
+              [string]$find,
+              [string]$replace
+          )
+
+          $content = Get-Content $filePath
+          $newContent = $content.Replace($find, $replace)
+          $newContent | Set-Content $filePath
+      }
+
+      $deploymentFile = "deployment.yml"
+      $serviceFile = "service.yml"
+      $secretFile = "secrets.yml"
+
+      Replace-FileContent $deploymentFile "<<service_name>>" "${{ parameters.service_name }}"
+      Replace-FileContent $deploymentFile "<<COMMON_CRBaseUrl>>" "${{ parameters.COMMON_CRBaseUrl }}"
+      Replace-FileContent $deploymentFile "<<PIPELINE_BuildID>>" "${{ parameters.PIPELINE_BuildID }}"
+      Replace-FileContent $deploymentFile "<<replicas_number>>" "${{ parameters.replicas_number }}"
+      Replace-FileContent $deploymentFile "<<APP_ENV>>" "${{ parameters.APP_ENV }}"
+      Replace-FileContent $deploymentFile "<<DEMO_API_BASE_PATH>>" "${{ parameters.DEMO_API_BASE_PATH }}"
+      Replace-FileContent $deploymentFile "<<DEMO_GREETING>>" "${{ parameters.DEMO_GREETING }}"
+
+      Replace-FileContent $serviceFile "<<service_name>>" "${{ parameters.service_name }}"
+
+      Replace-FileContent $secretFile "<<service_name>>" "${{ parameters.service_name }}"
+      Replace-FileContent $secretFile "<<DEMO_SECRET>>" "${{ parameters.DEMO_SECRET }}"
+
+      # Fail if any token was left behind (checkout's version would deploy "<<X>>" silently).
+      $left = Select-String -Path $deploymentFile, $serviceFile, $secretFile -Pattern '<<\w+>>'
+      if ($left) { $left | ForEach-Object { Write-Host $_ }; throw "Unreplaced placeholders found" }
+
+      Get-Content $deploymentFile
+      Get-Content $serviceFile
+      # secrets.yml is not printed, so the secret can't leak into the log.
+    displayName: Replace placeholders with env specific values
